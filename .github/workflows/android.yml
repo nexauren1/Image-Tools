@@ -186,15 +186,8 @@ jobs:
             set -euo pipefail
             APK="$GITHUB_WORKSPACE/flutter_app/build/app/outputs/flutter-apk/image-tools-universal-release.apk"
             adb wait-for-device
-            BOOTED=""
-            for attempt in $(seq 1 120); do
-              BOOTED="$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
-              if [ "$BOOTED" = "1" ]; then
-                break
-              fi
-              sleep 2
-            done
-            test "$BOOTED" = "1"
+            # android-emulator-runner waits for a completed boot before this script.
+            adb shell getprop sys.boot_completed
             adb install --no-streaming "$APK"
             adb shell pm path com.nexauren.imagetools
             adb shell dumpsys package com.nexauren.imagetools | grep -F "versionName=1.22.0"
