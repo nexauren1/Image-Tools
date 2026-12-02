@@ -183,14 +183,7 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            set -euo pipefail
-            APK="$GITHUB_WORKSPACE/flutter_app/build/app/outputs/flutter-apk/image-tools-universal-release.apk"
-            adb wait-for-device
-            # android-emulator-runner waits for a completed boot before this script.
-            adb shell getprop sys.boot_completed
-            adb install --no-streaming "$APK"
-            adb shell pm path com.nexauren.imagetools
-            adb shell dumpsys package com.nexauren.imagetools | grep -F "versionName=1.22.0"
+            set -euo pipefail; APK="$GITHUB_WORKSPACE/flutter_app/build/app/outputs/flutter-apk/image-tools-universal-release.apk"; test -f "$APK"; adb wait-for-device; adb shell getprop sys.boot_completed; adb install --no-streaming "$APK"; adb shell pm path com.nexauren.imagetools; adb shell dumpsys package com.nexauren.imagetools | grep -F "versionName=1.22.0"
 
       - name: Publish the signed universal APK on GitHub Releases
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
