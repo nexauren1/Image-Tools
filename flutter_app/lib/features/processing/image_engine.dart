@@ -121,6 +121,7 @@ abstract final class ImageEngine {
         width: width,
         height: height,
         interpolation: img.Interpolation.cubic,
+              linearBlend: true,
       );
       return _encode(resized, format, quality);
     });
@@ -179,9 +180,10 @@ abstract final class ImageEngine {
               width: math.max(1, (source.width * limit / math.max(source.width, source.height)).round()),
               height: math.max(1, (source.height * limit / math.max(source.width, source.height)).round()),
               interpolation: img.Interpolation.cubic,
+              linearBlend: true,
             )
           : source;
-      return _encode(processed, format, quality);
+      return _encodeCompressed(processed, originalBytes, format, quality);
     });
   }
 
@@ -675,24 +677,63 @@ abstract final class ImageEngine {
         throw const FormatException('A imagem excede o limite seguro de processamento.');
       }
 
-      final strideX = (source.width / 160).ceil().clamp(1, source.width).toInt();
-      final strideY = (source.height / 160).ceil().clamp(1, source.height).toInt();
+      // Sample a bounded grid and use tonal percentiles instead of relying
+      // only on average luminance. This reduces over-correction in scenes
+      // that contain very bright skies or large shadow regions.
+      final strideX = (source.width / 192).ceil().clamp(1, source.width).toInt();
+      final strideY = (source.height / 192).ceil().clamp(1, source.height).toInt();
+      final histogram = List<int>.filled(256, 0);
       var luminanceSum = 0.0;
       var samples = 0;
+
       for (var y = 0; y < source.height; y += strideY) {
         for (var x = 0; x < source.width; x += strideX) {
           final pixel = source.getPixel(x, y);
-          luminanceSum += 0.2126 * pixel.r + 0.7152 * pixel.g + 0.0722 * pixel.b;
+          final luminance = (0.2126 * pixel.r +
+                  0.7152 * pixel.g +
+                  0.0722 * pixel.b)
+              .round()
+              .clamp(0, 255)
+              .toInt();
+          histogram[luminance]++;
+          luminanceSum += luminance;
           samples++;
         }
       }
+
+      int percentile(double fraction) {
+        if (samples == 0) return 128;
+        final target = (samples * fraction).ceil().clamp(1, samples);
+        var cumulative = 0;
+        for (var value = 0; value < histogram.length; value++) {
+          cumulative += histogram[value];
+          if (cumulative >= target) return value;
+        }
+        return 255;
+      }
+
       final average = samples == 0 ? 128.0 : luminanceSum / samples;
-      final brightness = (1 + (128 - average) / 520).clamp(0.82, 1.22).toDouble();
+      final median = percentile(0.50);
+      final tonalRange = percentile(0.95) - percentile(0.05);
+      final exposure = (1.0 + (128.0 - median) / 850.0)
+          .clamp(0.88, 1.12)
+          .toDouble();
+      final contrast = (1.08 + (150.0 - tonalRange) / 1200.0)
+          .clamp(1.02, 1.13)
+          .toDouble();
+      final saturation = (1.04 +
+              (90.0 - tonalRange).clamp(0.0, 90.0) / 900.0)
+          .clamp(1.04, 1.14)
+          .toDouble();
+      final brightness = (exposure * (1.0 + (128.0 - average) / 5000.0))
+          .clamp(0.86, 1.14)
+          .toDouble();
+
       final result = img.adjustColor(
         source,
         brightness: brightness,
-        contrast: 1.12,
-        saturation: 1.08,
+        contrast: contrast,
+        saturation: saturation,
       );
       return Uint8List.fromList(img.encodePng(result, level: 6));
     });
@@ -850,6 +891,7 @@ abstract final class ImageEngine {
         width: scaledWidth,
         height: scaledHeight,
         interpolation: img.Interpolation.cubic,
+              linearBlend: true,
       );
       final left = ((scaledWidth - width) / 2).floor();
       final top = ((scaledHeight - height) / 2).floor();
@@ -956,6 +998,7 @@ abstract final class ImageEngine {
             width: (source.width * scale).ceil(),
             height: (source.height * scale).ceil(),
             interpolation: img.Interpolation.cubic,
+              linearBlend: true,
           );
           final cropX = ((scaled.width - cellWidth) / 2).floor();
           final cropY = ((scaled.height - cellHeight) / 2).floor();
@@ -974,6 +1017,7 @@ abstract final class ImageEngine {
             maintainAspect: true,
             backgroundColor: backgroundColor,
             interpolation: img.Interpolation.cubic,
+              linearBlend: true,
           );
         }
         final column = index % safeColumns;
@@ -1054,9 +1098,10 @@ abstract final class ImageEngine {
                 width: math.max(1, (source.width * limit / math.max(source.width, source.height)).round()),
                 height: math.max(1, (source.height * limit / math.max(source.width, source.height)).round()),
                 interpolation: img.Interpolation.cubic,
+              linearBlend: true,
               )
             : source;
-        output.add(_encode(processed, format, quality));
+        output.add(_encodeCompressed(processed, bytes, format, quality));
       }
       if (output.isEmpty) {
         throw const FormatException('Não foi possível processar nenhuma imagem.');
@@ -1180,6 +1225,28 @@ abstract final class ImageEngine {
       }
       return Uint8List.fromList(img.encodePng(output, level: 6));
     });
+  }
+
+  static Uint8List _encodeCompressed(
+    img.Image image,
+    Uint8List originalBytes,
+    ImageOutputFormat format,
+    int requestedQuality,
+  ) {
+    final firstQuality = requestedQuality.clamp(10, 100).toInt();
+    var best = _encode(image, format, firstQuality);
+    if (best.length < originalBytes.length || format == ImageOutputFormat.png) {
+      return best;
+    }
+
+    // Retry with a lower quality only when the preferred export did not
+    // reduce the source size. Never promise savings for already-optimized art.
+    for (var quality = firstQuality - 8; quality >= 40; quality -= 8) {
+      final candidate = _encode(image, format, quality);
+      if (candidate.length < best.length) best = candidate;
+      if (candidate.length < originalBytes.length) return candidate;
+    }
+    return best;
   }
 
   static Uint8List _encode(img.Image image, ImageOutputFormat format, int quality) {

@@ -623,58 +623,99 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _toolCard(ToolDescriptor tool, {required bool primary}) {
+    final surface = Theme.of(context).colorScheme.surfaceContainer;
+    final accent = tool.color;
+
     return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
+      color: Colors.transparent,
       borderRadius: BorderRadius.circular(21),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(21),
-        onTap: () => _openTool(tool),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(7, 11, 7, 9),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: primary ? 50 : 45,
-                height: primary ? 50 : 45,
-                decoration: BoxDecoration(
-                  color: tool.color,
-                  borderRadius: BorderRadius.circular(15),
-                  boxShadow: [
-                    BoxShadow(
-                      color: tool.color.withValues(alpha: 0.25),
-                      blurRadius: 13,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: Icon(
-                  tool.icon,
-                  color: Colors.white,
-                  size: primary ? 25 : 23,
-                ),
-              ),
-              const SizedBox(height: 9),
-              Text(
-                tool.title,
-                textAlign: TextAlign.center,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: primary ? 11.5 : 11,
-                  height: 1.12,
-                ),
-              ),
-              if (tool.premium) ...[
-                const SizedBox(height: 3),
-                const Icon(
-                  Icons.workspace_premium_rounded,
-                  size: 13,
-                  color: Color(0xFFFFC928),
-                ),
-              ],
+      child: Ink(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(21),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              surface,
+              Color.lerp(
+                surface,
+                accent,
+                widget.isDarkMode ? 0.12 : 0.055,
+              )!,
             ],
+          ),
+          border: Border.all(
+            color: accent.withValues(
+              alpha: widget.isDarkMode ? 0.25 : 0.16,
+            ),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(
+                alpha: widget.isDarkMode ? 0.10 : 0.055,
+              ),
+              blurRadius: 17,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(21),
+          onTap: () => _openTool(tool),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(7, 11, 7, 9),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: primary ? 50 : 45,
+                  height: primary ? 50 : 45,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        accent,
+                        Color.lerp(accent, Colors.black, 0.18)!,
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(15),
+                    boxShadow: [
+                      BoxShadow(
+                        color: accent.withValues(alpha: 0.30),
+                        blurRadius: 14,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: Icon(
+                    tool.icon,
+                    color: Colors.white,
+                    size: primary ? 25 : 23,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  tool.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: primary ? 11.5 : 11,
+                    height: 1.12,
+                  ),
+                ),
+                if (tool.premium) ...[
+                  const SizedBox(height: 3),
+                  const Icon(
+                    Icons.workspace_premium_rounded,
+                    size: 13,
+                    color: Color(0xFFFFC928),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1010,7 +1051,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onTap: () => showAboutDialog(
             context: context,
             applicationName: 'Image Tools',
-            applicationVersion: '2.1.0',
+            applicationVersion: '1.22.0',
             applicationLegalese: 'Nexauren',
           ),
         ),

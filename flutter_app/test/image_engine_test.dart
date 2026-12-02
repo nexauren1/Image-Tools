@@ -187,6 +187,31 @@ void main() {
     expect(decoded.height, 3);
   });
 
+
+  test('compression retries a lower quality when the first output is not smaller', () async {
+    final source = img.Image(width: 320, height: 240);
+    for (var y = 0; y < source.height; y++) {
+      for (var x = 0; x < source.width; x++) {
+        source.setPixelRgb(
+          x,
+          y,
+          (x * 37 + y * 11) % 256,
+          (x * 13 + y * 29) % 256,
+          (x * 7 + y * 43) % 256,
+        );
+      }
+    }
+    final input = Uint8List.fromList(img.encodePng(source, level: 0));
+    final output = await ImageEngine.compress(
+      input,
+      format: ImageOutputFormat.jpeg,
+      quality: 100,
+    );
+
+    expect(output.length, lessThan(input.length));
+    expect(img.decodeJpg(output), isNotNull);
+  });
+
   test('split grid respects custom row and column counts', () async {
     final outputs = await ImageEngine.splitIntoGrid(
       makeTestPng(),

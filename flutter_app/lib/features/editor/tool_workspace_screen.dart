@@ -437,7 +437,12 @@ class _ToolWorkspaceScreenState extends State<ToolWorkspaceScreen> {
           );
           extension = _extensionFor(format);
           mimeType = _mimeFor(format);
-          label = 'Imagem comprimida';
+          final reduction = input.isEmpty
+              ? 0.0
+              : (input.length - output.length) / input.length * 100;
+          label = reduction > 0
+              ? 'Imagem reduzida em ${reduction.toStringAsFixed(1)}%'
+              : 'Exportada sem redução adicional do tamanho';
           break;
 
         case ToolId.convert:

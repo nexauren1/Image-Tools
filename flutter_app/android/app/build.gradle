@@ -23,8 +23,8 @@ android {
         applicationId = "com.nexauren.imagetools"
         minSdk = 29
         targetSdk = 36
-        versionCode = 49
-        versionName = "1.19.0"
+        versionCode = 50
+        versionName = "1.22.0"
     }
 
     buildTypes {

@@ -4,7 +4,7 @@ Image Tools is an all-in-one Android image studio. Its editing, conversion, expo
 
 ## Current production release
 
-- Version: **1.19.0** (version code **49**)
+- Version: **1.22.0** (version code **50**)
 - Android package: `com.nexauren.imagetools`
 - Minimum Android: 10 (API 29)
 - Target Android: API 36
@@ -146,8 +146,11 @@ The Flutter source in `flutter_app/` is the production app. The older Kotlin sou
 
 ## Release history
 
+### 1.22.0
+Refined the home tool cards with richer gradients and clearer accents. Improved resizing with cubic interpolation and linear-light blending, made automatic enhancement adapt to sampled tonal percentiles, and added adaptive compression fallbacks when the first export is larger than the original. The release keeps one universal APK and the existing package/signing identity.
+
 ### Restored Flutter production build
-Restored Flutter/Dart as the production application. The user-facing version is 1.19.0 and the development version code is fixed at 49. The supplied Image Tools artwork remains the version-controlled launcher icon source. The workflow now checks package metadata, ABIs, APK alignment, the production certificate and a real Android 13 emulator installation.
+Restored Flutter/Dart as the production application. The user-facing version is 1.22.0 and the development version code is 50. The supplied Image Tools artwork remains the version-controlled launcher icon source. The workflow now checks package metadata, ABIs, APK alignment, the production certificate and a real Android 13 emulator installation.
 
 ### 2.2.0
 Replaced the Android launcher icon with the supplied Image Tools artwork. Added on-device pencil sketch, vignette and outline effects, plus Noir, Cinematic, Pastel, Solarize and Posterize filter presets. Package identity and production signing certificate remain unchanged.

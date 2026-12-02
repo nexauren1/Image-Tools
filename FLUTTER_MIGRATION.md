@@ -5,8 +5,8 @@ The Flutter/Dart application in `flutter_app/` is the only production app. `app/
 ## Non-negotiable release identity
 
 - Android application ID: `com.nexauren.imagetools`
-- User-facing version: `1.19.0`
-- Fixed development version code: `49` (do not increment for ordinary source edits)
+- User-facing version: `1.22.0`
+- Development version code: `50` for this store release
 - Minimum Android: 10 (API 29)
 - Existing production signing key: reuse GitHub Actions secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`
 - Production source: `flutter_app/`
@@ -44,6 +44,8 @@ The Android Build workflow validates the application ID, version name and code, 
 - Do not change dimensions unless the user selects crop or resize.
 - Do not re-encode the source for a no-op/same-format operation.
 - PNG and lossless WebP remain lossless; JPEG and lossy WebP expose quality controls.
+- Downscaling uses cubic sampling with linear-light blending to preserve fine bright details and more faithful colour.
+- Lossy compression retries progressively lower quality only when the initial export is not smaller; already-optimized files are not guaranteed to shrink.
 - Represent a sequence of edits as parameters against the original source, not repeated lossy exports.
 - Guard pixel count and memory use, process off the UI thread, write to a temporary destination, and publish only complete outputs.
 
