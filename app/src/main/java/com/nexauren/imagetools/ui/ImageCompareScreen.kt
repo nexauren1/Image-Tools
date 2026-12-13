@@ -57,10 +57,8 @@ fun ImageCompareScreen(strings: UiText, onBack: () -> Unit) {
             if (loaded == null) {
                 loadError = strings.get("compare.load.error")
             } else if (isOriginal) {
-                original?.let { if (!it.isRecycled) it.recycle() }
                 original = loaded
             } else {
-                edited?.let { if (!it.isRecycled) it.recycle() }
                 edited = loaded
             }
             if (isOriginal) loadingOriginal = false else loadingEdited = false
@@ -75,14 +73,6 @@ fun ImageCompareScreen(strings: UiText, onBack: () -> Unit) {
         ActivityResultContracts.PickVisualMedia()
     ) { uri -> if (uri != null) load(uri, false) }
 
-    DisposableEffect(original) {
-        val owned = original
-        onDispose { owned?.let { if (!it.isRecycled) it.recycle() } }
-    }
-    DisposableEffect(edited) {
-        val owned = edited
-        onDispose { owned?.let { if (!it.isRecycled) it.recycle() } }
-    }
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
