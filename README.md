@@ -8,7 +8,7 @@ Image Tools is a single Android image studio for editing, converting, compressin
 - Android application ID: `com.nexauren.imagetools`
 - Native source: `app/` (Kotlin + Jetpack Compose)
 - Minimum Android version: Android 10 (API 29)
-- Target SDK: API 36; compile SDK: API 37
+- Target SDK: API 36; compile SDK: API 36
 - Image processing: on-device; user images are not uploaded for image operations
 - Distribution: one universal APK, with no ABI-specific split downloads
 - Accounts and Premium: existing Firebase Authentication, Firestore entitlement checks, Cloudflare Worker and PayPal integration
