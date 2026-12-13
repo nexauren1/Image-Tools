@@ -2,9 +2,9 @@ name: Android Build
 
 on:
   pull_request:
-    branches: ["main"]
+    branches: ["main", "develop"]
   push:
-    branches: ["main", "v*"]
+    branches: ["main", "develop", "v*"]
   workflow_dispatch:
 
 permissions:
@@ -22,105 +22,63 @@ jobs:
       KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-    defaults:
-      run:
-        working-directory: flutter_app
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: JDK 21
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "21"
 
-      - name: Setup Android SDK
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK packages
-        run: sdkmanager --channel=3 "platforms;android-36" "build-tools;36.0.0"
+      - name: Install Android API 37 and Build Tools 36
+        run: sdkmanager --channel=3 "platforms;android-37" "build-tools;36.0.0"
 
-      - name: Setup Node.js
+      - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      - name: Test Cloudflare Worker legal pages
-        run: npm --prefix ../cloudflare-worker test
-
-      - name: Validate Cloudflare Worker syntax
-        run: node --check ../cloudflare-worker/src/index.js
-
-      - name: Setup Flutter stable
-        uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-
-      - name: Setup Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.5.0"
 
-      - name: Install Firebase Android configuration
+      - name: Test Cloudflare Worker legal pages
+        run: npm --prefix cloudflare-worker test
+
+      - name: Validate Cloudflare Worker syntax
+        run: node --check cloudflare-worker/src/index.js
+
+      - name: Run native Android tests and build release APK
+        run: gradle --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease
+
+      - name: Verify native APK metadata and Flutter removal
         run: |
           set -euo pipefail
-          test -f ../app/google-services.json
-          mkdir -p android/app
-          cp ../app/google-services.json android/app/google-services.json
-
-      - name: Resolve Flutter packages
-        run: flutter pub get
-
-      - name: Generate Gradle wrapper
-        run: |
-          set -euo pipefail
-          printf 'flutter.sdk=%s\n' "$FLUTTER_ROOT" > android/local.properties
-          mkdir -p "$RUNNER_TEMP/gradle-wrapper"
-          printf "rootProject.name = 'wrapper-bootstrap'\n" > "$RUNNER_TEMP/gradle-wrapper/settings.gradle"
-          gradle -p "$RUNNER_TEMP/gradle-wrapper" wrapper --gradle-version 9.5.0 --distribution-type all
-          mkdir -p android/gradle/wrapper
-          cp "$RUNNER_TEMP/gradle-wrapper/gradlew" android/gradlew
-          cp "$RUNNER_TEMP/gradle-wrapper/gradlew.bat" android/gradlew.bat
-          cp "$RUNNER_TEMP/gradle-wrapper/gradle/wrapper/"* android/gradle/wrapper/
-          chmod +x android/gradlew
-
-      - name: Analyze Dart source
-        run: flutter analyze
-
-      - name: Run Flutter tests
-        run: flutter test
-
-      - name: Build one universal release APK (all Android ABIs)
-        run: flutter build apk --release --tree-shake-icons --split-debug-info=build/symbols
-
-      - name: Verify universal APK metadata and included ABIs
-        run: |
-          set -euo pipefail
-          OUTPUT="build/app/outputs/flutter-apk"
-          APK="$OUTPUT/app-release.apk"
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
           test -f "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" > "$RUNNER_TEMP/image-tools-universal.badging"
-          grep -F "package: name='com.nexauren.imagetools' versionCode='50' versionName='1.22.0'" "$RUNNER_TEMP/image-tools-universal.badging"
-          for ABI in armeabi-v7a arm64-v8a x86_64; do
-            if ! unzip -Z1 "$APK" | grep -Fqx "lib/$ABI/libflutter.so"; then
-              echo "Universal APK is missing the Flutter runtime for ABI $ABI"
-              exit 1
-            fi
-          done
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" > "$RUNNER_TEMP/image-tools-native.badging"
+          grep -F "package: name='com.nexauren.imagetools' versionCode='51' versionName='1.23.0'" "$RUNNER_TEMP/image-tools-native.badging"
+          if unzip -Z1 "$APK" | grep -Fq "libflutter.so"; then
+            echo "The native release APK still contains the Flutter runtime."
+            exit 1
+          fi
 
       - name: Sign with the existing Image Tools production key
         if: env.KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != ''
         run: |
           set -euo pipefail
-          OUTPUT="build/app/outputs/flutter-apk"
-          APK="$OUTPUT/app-release.apk"
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
           mkdir -p "$RUNNER_TEMP/image-tools-signing"
           printf "%s" "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/image-tools-signing/release.jks"
-          ALIGNED="$RUNNER_TEMP/image-tools-signing/image-tools-universal-aligned.apk"
-          SIGNED="$OUTPUT/image-tools-universal-release.apk"
+          ALIGNED="$RUNNER_TEMP/image-tools-signing/image-tools-native-aligned.apk"
+          SIGNED="app/build/outputs/apk/release/image-tools-native-universal-release.apk"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -P 16 -f 4 "$APK" "$ALIGNED"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign \
             --ks "$RUNNER_TEMP/image-tools-signing/release.jks" \
@@ -134,48 +92,46 @@ jobs:
             --out "$SIGNED" \
             "$ALIGNED"
 
-      - name: Require production signing outside pull requests
-        if: github.event_name != 'pull_request' && (env.KEYSTORE_BASE64 == '' || env.KEYSTORE_PASSWORD == '' || env.KEY_ALIAS == '' || env.KEY_PASSWORD == '')
+      - name: Require production signing on main
+        if: github.ref == 'refs/heads/main' && (env.KEYSTORE_BASE64 == '' || env.KEYSTORE_PASSWORD == '' || env.KEY_ALIAS == '' || env.KEY_PASSWORD == '')
         run: |
-          echo "Production signing secrets are required for main/release builds."
+          echo "Production signing secrets are required for main releases."
           exit 1
 
-      - name: Verify production certificate and universal APK
+      - name: Verify production certificate and APK alignment
         if: env.KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != ''
         run: |
           set -euo pipefail
-          OUTPUT="build/app/outputs/flutter-apk"
-          APK="$OUTPUT/image-tools-universal-release.apk"
+          APK="app/build/outputs/apk/release/image-tools-native-universal-release.apk"
           test -f "$APK"
-          SIGNATURE="$RUNNER_TEMP/image-tools-universal.signature"
+          SIGNATURE="$RUNNER_TEMP/image-tools-native.signature"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$APK" | tee "$SIGNATURE"
           grep -Eiq "certificate SHA-256 digest: 0a710d4e508bc3eefa1d36863ebe943fe1f011331d006195d0123dd951b679ea" "$SIGNATURE"
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 "$APK"
-          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" > "$RUNNER_TEMP/image-tools-universal-signed.badging"
-          grep -F "package: name='com.nexauren.imagetools' versionCode='50' versionName='1.22.0'" "$RUNNER_TEMP/image-tools-universal-signed.badging"
-          for ABI in armeabi-v7a arm64-v8a x86_64; do
-            if ! unzip -Z1 "$APK" | grep -Fqx "lib/$ABI/libflutter.so"; then
-              echo "Signed universal APK is missing the Flutter runtime for ABI $ABI"
-              exit 1
-            fi
-          done
+          "$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$APK" > "$RUNNER_TEMP/image-tools-native-signed.badging"
+          grep -F "package: name='com.nexauren.imagetools' versionCode='51' versionName='1.23.0'" "$RUNNER_TEMP/image-tools-native-signed.badging"
+          if unzip -Z1 "$APK" | grep -Fq "libflutter.so"; then
+            echo "Unexpected Flutter runtime in the signed native APK."
+            exit 1
+          fi
 
-
-      - name: Upload signed universal APK
+      - name: Upload signed native universal APK
         if: env.KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != ''
         uses: actions/upload-artifact@v4
         with:
-          name: image-tools-universal-release-apk
-          path: flutter_app/build/app/outputs/flutter-apk/image-tools-universal-release.apk
+          name: image-tools-native-universal-release-apk
+          path: app/build/outputs/apk/release/image-tools-native-universal-release.apk
 
-      - name: Install signed APK on Android 13 emulator
+      - name: Upload unsigned PR validation APK
+        if: github.event_name == 'pull_request' && (env.KEYSTORE_BASE64 == '' || env.KEYSTORE_PASSWORD == '' || env.KEY_ALIAS == '' || env.KEY_PASSWORD == '')
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-tools-native-unsigned-pr-validation-only
+          path: app/build/outputs/apk/release/app-release-unsigned.apk
+
+      - name: Install APK on Android 13 emulator
         if: env.KEYSTORE_BASE64 != '' && env.KEYSTORE_PASSWORD != '' && env.KEY_ALIAS != '' && env.KEY_PASSWORD != ''
         uses: reactivecircus/android-emulator-runner@v2
-        env:
-          # GitHub-hosted Linux runners can lack KVM; explicitly allow the
-          # emulator's TCG software CPU backend instead of launching with
-          # -accel off (which the Android Emulator rejects).
-          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 33
           arch: x86_64
@@ -183,22 +139,28 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            set -euo pipefail; APK="$GITHUB_WORKSPACE/flutter_app/build/app/outputs/flutter-apk/image-tools-universal-release.apk"; test -f "$APK"; adb wait-for-device; adb shell getprop sys.boot_completed; adb install --no-streaming "$APK"; adb shell pm path com.nexauren.imagetools; adb shell dumpsys package com.nexauren.imagetools | grep -F "versionName=1.22.0"
+            set -euo pipefail
+            APK="$GITHUB_WORKSPACE/app/build/outputs/apk/release/image-tools-native-universal-release.apk"
+            test -f "$APK"
+            adb wait-for-device
+            adb shell getprop sys.boot_completed
+            adb install --no-streaming "$APK"
+            adb shell pm path com.nexauren.imagetools
+            adb shell dumpsys package com.nexauren.imagetools | grep -F "versionName=1.23.0"
+            adb shell am start -n com.nexauren.imagetools/.MainActivity
+            sleep 5
+            if adb logcat -d | grep -E "FATAL EXCEPTION.*com.nexauren.imagetools"; then
+              echo "Image Tools crashed on launch in the emulator."
+              exit 1
+            fi
 
-      - name: Publish the signed universal APK on GitHub Releases
+      - name: Publish native APK release
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.22.0
-          name: Image Tools v1.22.0
+          tag_name: v1.23.0
+          name: Image Tools v1.23.0 — Native Android
           target_commitish: ${{ github.sha }}
-          files: flutter_app/build/app/outputs/flutter-apk/image-tools-universal-release.apk
+          files: app/build/outputs/apk/release/image-tools-native-universal-release.apk
           generate_release_notes: true
           fail_on_unmatched_files: true
-
-      - name: Upload unsigned PR validation APK
-        if: github.event_name == 'pull_request' && (env.KEYSTORE_BASE64 == '' || env.KEYSTORE_PASSWORD == '' || env.KEY_ALIAS == '' || env.KEY_PASSWORD == '')
-        uses: actions/upload-artifact@v4
-        with:
-          name: image-tools-universal-unsigned-pr-validation-only
-          path: flutter_app/build/app/outputs/flutter-apk/app-release.apk
