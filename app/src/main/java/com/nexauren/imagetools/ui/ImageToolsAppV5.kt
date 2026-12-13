@@ -82,6 +82,7 @@ internal val TOOL_CATALOG = listOf(
     ToolDef("logo_watermark", Icons.Default.Image, Color(0xFF2563EB), Color(0xFF7C3AED)),
     ToolDef("color_replace", Icons.Default.Palette, Color(0xFFDB2777), Color(0xFF8B5CF6)),
     ToolDef("details", Icons.Default.Info, Color(0xFF334155), Color(0xFF087F8C)),
+    ToolDef("compare", Icons.Default.CompareArrows, Color(0xFF0891B2), Color(0xFF7C3AED)),
     ToolDef("brightness", Icons.Default.LightMode, Color(0xFFF59E0B), Color(0xFFFBBF24)),
     ToolDef("contrast", Icons.Default.Contrast, Color(0xFF0F172A), Color(0xFF475569)),
     ToolDef("saturation", Icons.Default.Palette, Color(0xFFDB2777), Color(0xFF8B5CF6)),
@@ -357,6 +358,10 @@ fun ImageToolsAppV5(
                 Box(Modifier.fillMaxSize().padding(padding)) {
                     saveableStateHolder.SaveableStateProvider(currentRoute) {
                     when {
+                        selectedTool == "compare" -> ImageCompareScreen(
+                            strings = strings,
+                            onBack = { goBack() }
+                        )
                         selectedTool != null -> {
                             val tool = TOOL_CATALOG.first { it.id == selectedTool }
                             ToolWorkspaceV6(
