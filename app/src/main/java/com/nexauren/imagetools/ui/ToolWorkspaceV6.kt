@@ -129,6 +129,7 @@ fun ToolWorkspaceV6(
         replacementColorHex = "#2563EB"
         colorTolerance = 25f
         quality = 95f
+        if (tool.id == "sketch") amount = 70f
         format = when (tool.id) {
             "compress" -> OutputFormat.WEBP_LOSSLESS
             "target_size" -> OutputFormat.JPEG
@@ -551,6 +552,10 @@ fun ToolWorkspaceV6(
             )
             "outline" -> RawExportItem(
                 ImageProcessor.encode(AdvancedImageProcessor.outline(bitmap, amount.toInt()), format, 100),
+                format.mime, format.extension, tool.id
+            )
+            "sketch" -> RawExportItem(
+                ImageProcessor.encode(AdvancedImageProcessor.sketch(bitmap, amount.toInt()), format, 100),
                 format.mime, format.extension, tool.id
             )
             "glitch" -> RawExportItem(
@@ -2001,7 +2006,7 @@ private fun ToolControlsV6(
                 StudioSliderPanelV8(title, amount, -100f..100f, tool.start, tool.icon, { onAmount(it) }, amount.toInt().toString())
                 StudioNoteV8(strings.get("tool." + tool.id + ".subtitle"), tool.start)
             }
-            "blur", "sharpen", "noise_reduction", "face_blur", "vignette", "film_grain", "color_pop", "glitch", "outline", "scan_document" -> {
+            "blur", "sharpen", "noise_reduction", "face_blur", "vignette", "film_grain", "color_pop", "glitch", "outline", "scan_document", "sketch" -> {
                 StudioSliderPanelV8(
                     strings.get("strength"), amount, 5f..100f, tool.start, tool.icon, { onAmount(it) },
                     amount.toInt().toString() + "%"
