@@ -231,6 +231,76 @@ object AdvancedImageProcessor {
         return sharpen(out, 2)
     }
 
+    /**
+     * Creates a pencil-sketch effect using a small rolling row buffer.
+     * The algorithm avoids full-image temporary arrays so large photos use less memory.
+     */
+    fun sketch(bitmap: Bitmap, strength: Int): Bitmap {
+        val width = bitmap.width
+        val height = bitmap.height
+        ImageProcessor.requireSafeOutputDimensions(width, height)
+
+        val amount = strength.coerceIn(0, 100) / 100f
+        val radius = (1f + amount * 2f).roundToInt().coerceIn(1, 3)
+        val window = radius * 2 + 1
+        val output = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+
+        val sourceRow = IntArray(width)
+        val baseRow = IntArray(width)
+        val outputRow = IntArray(width)
+        val blurRows = Array(window) { IntArray(width) }
+
+        fun gray(pixel: Int): Int =
+            (0.2126f * Color.red(pixel) +
+                0.7152f * Color.green(pixel) +
+                0.0722f * Color.blue(pixel)).roundToInt().coerceIn(0, 255)
+
+        fun fillBlurRow(sourceY: Int, destination: IntArray) {
+            bitmap.getPixels(sourceRow, 0, width, 0, sourceY, width, 1)
+            for (x in 0 until width) {
+                var sum = 0
+                for (dx in -radius..radius) {
+                    val pixel = sourceRow[(x + dx).coerceIn(0, width - 1)]
+                    sum += 255 - gray(pixel)
+                }
+                destination[x] = sum / window
+            }
+        }
+
+        // Prime the vertical blur window. Edge rows are repeated instead of padded with black.
+        for (slot in 0 until window) {
+            val sourceY = (slot - radius).coerceIn(0, height - 1)
+            fillBlurRow(sourceY, blurRows[slot])
+        }
+
+        var head = 0
+        for (y in 0 until height) {
+            bitmap.getPixels(baseRow, 0, width, 0, y, width, 1)
+            for (x in 0 until width) {
+                var maskSum = 0
+                for (slot in 0 until window) {
+                    maskSum += blurRows[(head + slot) % window][x]
+                }
+                val mask = maskSum / window.toFloat()
+                val pixel = baseRow[x]
+                val base = gray(pixel).toFloat()
+                val divisor = max(1f, 255f - mask)
+                val pencil = (base * 255f / divisor).coerceIn(0f, 255f)
+                val value = (base * (1f - amount) + pencil * amount)
+                    .roundToInt().coerceIn(0, 255)
+                outputRow[x] = Color.argb(Color.alpha(pixel), value, value, value)
+            }
+            output.setPixels(outputRow, 0, width, 0, y, width, 1)
+
+            if (y < height - 1) {
+                val incomingY = (y + radius + 1).coerceAtMost(height - 1)
+                fillBlurRow(incomingY, blurRows[head])
+                head = (head + 1) % window
+            }
+        }
+        return output
+    }
+
     fun negative(bitmap: Bitmap): Bitmap = drawWithMatrix(bitmap, ColorMatrix(floatArrayOf(
         -1f,0f,0f,0f,255f, 0f,-1f,0f,0f,255f, 0f,0f,-1f,0f,255f, 0f,0f,0f,1f,0f
     )))
