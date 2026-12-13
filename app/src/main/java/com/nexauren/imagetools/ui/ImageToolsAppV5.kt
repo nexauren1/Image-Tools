@@ -121,6 +121,7 @@ internal val TOOL_CATALOG = listOf(
     ToolDef("film_grain", Icons.Default.AutoFixHigh, Color(0xFF7C2D12), Color(0xFFF59E0B)),
     ToolDef("color_pop", Icons.Default.ColorLens, Color(0xFFDB2777), Color(0xFFF59E0B)),
     ToolDef("outline", Icons.Default.BorderStyle, Color(0xFF0F172A), Color(0xFF64748B)),
+    ToolDef("sketch", Icons.Default.Create, Color(0xFF0F766E), Color(0xFF0891B2)),
     ToolDef("glitch", Icons.Default.Bolt, Color(0xFF0891B2), Color(0xFFEC4899)),
     ToolDef("scan_document", Icons.Default.TextSnippet, Color(0xFF2563EB), Color(0xFF0F766E))
 )
