@@ -8,13 +8,14 @@ plugins {
 android {
     namespace = "com.nexauren.imagetools"
     compileSdk = 37
+    compileSdkMinor = 0
 
     defaultConfig {
         applicationId = "com.nexauren.imagetools"
         minSdk = 29
         targetSdk = 36
-        versionCode = 41
-        versionName = "1.19.0"
+        versionCode = 51
+        versionName = "1.23.0"
         vectorDrawables { useSupportLibrary = true }
 
         buildConfigField("String", "WORKER_URL", "\"${System.getenv("WORKER_URL") ?: "https://steep-pine-34fe.nexaurenstore.workers.dev"}\"")

@@ -1,4 +1,4 @@
-name: Flutter Android Manual Validation
+name: Legacy Flutter Reference
 
 on:
   workflow_dispatch:
@@ -10,5 +10,5 @@ jobs:
   note:
     runs-on: ubuntu-latest
     steps:
-      - name: Production build workflow
-        run: echo "Use the Android Build workflow. It builds and signs the Flutter application for main."
+      - name: Explain the retained Flutter source
+        run: echo "flutter_app is kept only as a migration reference. Native releases are built by the Android Build workflow from app/."
