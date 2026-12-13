@@ -56,4 +56,4 @@ Keep `flutter_app/` as a reference until these checks pass. It is not part of th
 6. Test the signed APK as an in-place update on a real Android 10+ device.
 7. Only then merge `develop` to `main` and publish the native APK.
 
-The Gradle/AGP versions and Android API level are set in the root Gradle project and `app/build.gradle.kts`. The CI uses the Gradle 9.5 toolchain required by AGP 9.3 and installs the Android API 36 platform.
+The Gradle/AGP versions and Android API level are set in the root Gradle project and `app/build.gradle.kts`. The CI uses the Gradle 9.5 toolchain required by AGP 9.3 and installs the Android API 37.0 platform (compileSdkMinor = 0).
