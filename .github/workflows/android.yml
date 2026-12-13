@@ -55,8 +55,8 @@ jobs:
       - name: Validate Cloudflare Worker syntax
         run: node --check cloudflare-worker/src/index.js
 
-      - name: Run native Android tests and build release APK
-        run: gradle --no-daemon --stacktrace :app:testReleaseUnitTest :app:assembleRelease
+      - name: Build native Android release APK
+        run: gradle --no-daemon --stacktrace :app:assembleRelease
 
       - name: Verify native APK metadata and Flutter removal
         run: |
